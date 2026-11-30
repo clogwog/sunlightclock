@@ -1,3 +1,5 @@
 *.o
 sunlightclock
 sunlightclock_preview
+__pycache__/
+*.pyc
