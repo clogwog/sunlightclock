@@ -253,16 +253,26 @@ int main(int argc, char* argv[])
         g_demo_speed = 1440;
     }
 
-    if (!io.Init())
+    // Same GPIO init as pacmanclock: slowdown 1 (the library default).
+    // RuntimeOptions is not used there either; pwm_bits 11 and a 130ns LSB
+    // come from RGBMatrix::Options().
+    if (!io.Init(1))
     {
         return 1;
     }
 
     opts.hardware_mapping = "adafruit-hat";
     opts.rows = 32;
+    opts.cols = 32;
     opts.chain_length = 1;
     opts.parallel = 1;
+    opts.pwm_bits = 11;
+    opts.pwm_lsb_nanoseconds = 130;
+    opts.scan_mode = 0;
+    opts.row_address_type = 0;
+    opts.multiplexing = 0;
     opts.disable_hardware_pulsing = true;
+    opts.show_refresh_rate = false;
     opts.brightness = brightness;
 
     matrix = new RGBMatrix(&io, opts);
@@ -310,8 +320,14 @@ int main(int argc, char* argv[])
             {
                 AdvanceDemo(y, mo, d, hh, mm, ss, millis);
             }
+            // Draw only into the back buffer. Clear here, never on the matrix
+            // that the refresh thread is scanning. SwapOnVSync then flips it.
+            offscreen->Clear();
             DrawSky(offscreen, y, mo, d, hh, mm, ss, millis, dt);
             offscreen = matrix->SwapOnVSync(offscreen);
+            // Hold the frame so the panel can finish a PWM refresh. Redrawing
+            // every vsync rewrites every pixel and starves that thread.
+            usleep(25000);
             if (maxtime > 0 && difftime(time(0), start_t) > maxtime)
             {
                 break;
