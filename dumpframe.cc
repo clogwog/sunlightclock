@@ -239,7 +239,14 @@ static int RenderOne(int y, int m, int d, int hh, int mm, int ss, int millis, in
     std::vector<unsigned char> rgb;
     int w;
     int h;
-    DrawSky(&canvas, y, m, d, hh, mm, ss, millis);
+    {
+        int step;
+        int steps = 14;
+        for (step = 0; step < steps; step++)
+        {
+            DrawSky(&canvas, y, m, d, hh, mm, ss, millis, 0.12f);
+        }
+    }
     if (scale < 1)
     {
         scale = 1;

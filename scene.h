@@ -81,7 +81,8 @@ using rgb_matrix::Canvas;
 
 // year/month/day/hour/minute/second are Australia/Melbourne civil time.
 // millis is 0..999 and drives twinkle and wing flap.
-void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute, int second, int millis);
+// dt is seconds since the previous frame. Bird flight uses this, not the clock.
+void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute, int second, int millis, float dt);
 
 // Break a UTC unix time into Melbourne civil time, including DST.
 void MelbourneFromUnix(long utc, int& year, int& month, int& day, int& hour, int& minute, int& second);

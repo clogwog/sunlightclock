@@ -1162,15 +1162,190 @@ static void DrawBird(int x, int y, int frame, int cr, int cg, int cb, float sunx
     }
 }
 
-static float Phase(float t, float start, float period)
+static int g_on[3];
+static float g_x[3];
+static float g_y[3];
+static float g_vx[3];
+static float g_vy[3];
+static float g_bob[3];
+static float g_turn[3];
+static float g_wait = 0.4f;
+static unsigned int g_rng = 1u;
+static int g_bird_ready = 0;
+
+static int BirdRand(int n)
 {
-    float p = t - start;
-    p = p - Floorf(p / period) * period;
-    if (p < 0.0f)
+    g_rng = g_rng * 1103515245u + 12345u;
+    if (n <= 1)
     {
-        p = p + period;
+        return 0;
     }
-    return p;
+    return (int)((g_rng >> 16) % (unsigned int)n);
+}
+
+static void ClearBirds()
+{
+    int i;
+    for (i = 0; i < 3; i++)
+    {
+        g_on[i] = 0;
+    }
+}
+
+static int BirdsFlying()
+{
+    int i;
+    for (i = 0; i < 3; i++)
+    {
+        if (g_on[i])
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void SpawnFlock()
+{
+    int roll = BirdRand(10);
+    int n = 1;
+    int right;
+    float speed;
+    float base_y;
+    int i;
+    if (roll >= 6)
+    {
+        n = 2;
+    }
+    if (roll >= 9)
+    {
+        n = 3;
+    }
+    right = BirdRand(2);
+    speed = 5.2f + (float)BirdRand(36) / 10.0f;
+    base_y = 9.0f + (float)BirdRand(5);
+    ClearBirds();
+    for (i = 0; i < n; i++)
+    {
+        float sp = speed * (0.84f + (float)i * 0.1f);
+        g_on[i] = 1;
+        if (right)
+        {
+            g_vx[i] = sp;
+            g_x[i] = -4.0f - (float)i * 5.0f;
+        }
+        else
+        {
+            g_vx[i] = -sp;
+            g_x[i] = 35.0f + (float)i * 5.0f;
+        }
+        g_y[i] = base_y + (float)(BirdRand(5) - 2) * 0.6f;
+        g_vy[i] = ((float)BirdRand(9) - 4.0f) * 0.4f;
+        g_bob[i] = (float)BirdRand(16) * 0.4f;
+        g_turn[i] = 0.25f + (float)BirdRand(8) / 10.0f;
+    }
+}
+
+static void TickBirds(float dt, int daytime)
+{
+    int i;
+    if (dt < 0.0f)
+    {
+        dt = 0.0f;
+    }
+    if (!daytime)
+    {
+        ClearBirds();
+        g_wait = 1.2f;
+        return;
+    }
+    for (i = 0; i < 3; i++)
+    {
+        float sp;
+        if (!g_on[i])
+        {
+            continue;
+        }
+        g_turn[i] = g_turn[i] - dt;
+        if (g_turn[i] <= 0.0f)
+        {
+            g_vy[i] = ((float)BirdRand(13) - 6.0f) * 0.5f;
+            sp = g_vx[i];
+            if (sp < 0.0f)
+            {
+                sp = -sp;
+            }
+            sp = sp * (0.86f + (float)BirdRand(28) / 100.0f);
+            if (sp < 4.4f)
+            {
+                sp = 4.4f;
+            }
+            if (sp > 10.5f)
+            {
+                sp = 10.5f;
+            }
+            if (g_vx[i] < 0.0f)
+            {
+                g_vx[i] = -sp;
+            }
+            else
+            {
+                g_vx[i] = sp;
+            }
+            g_turn[i] = 0.35f + (float)BirdRand(14) / 10.0f;
+        }
+        g_x[i] = g_x[i] + g_vx[i] * dt;
+        g_y[i] = g_y[i] + g_vy[i] * dt;
+        g_bob[i] = g_bob[i] + dt * 7.0f;
+        if (g_y[i] < 8.0f)
+        {
+            g_y[i] = 8.0f;
+            if (g_vy[i] < 0.0f)
+            {
+                g_vy[i] = -g_vy[i];
+            }
+        }
+        if (g_y[i] > 16.0f)
+        {
+            g_y[i] = 16.0f;
+            if (g_vy[i] > 0.0f)
+            {
+                g_vy[i] = -g_vy[i];
+            }
+        }
+        if (g_x[i] < -10.0f || g_x[i] > 42.0f)
+        {
+            g_on[i] = 0;
+        }
+    }
+    if (!BirdsFlying())
+    {
+        g_wait = g_wait - dt;
+        if (g_wait <= 0.0f)
+        {
+            SpawnFlock();
+            g_wait = 6.0f + (float)BirdRand(9);
+        }
+    }
+}
+
+static void AdvanceBirds(float dt, int daytime)
+{
+    float left = dt;
+    if (left > 1.0f)
+    {
+        left = 1.0f;
+    }
+    while (left > 0.0001f)
+    {
+        float step = left;
+        if (step > 0.05f)
+        {
+            step = 0.05f;
+        }
+        TickBirds(step, daytime);
+        left = left - step;
+    }
 }
 
 static void DigitInk(float elev, int br, int bgc, int bb, int& r, int& g, int& b, int& shadow, int& sr, int& sg, int& sb)
@@ -1346,7 +1521,7 @@ static void DrawDigits(int hour, int minute, float elev)
     }
 }
 
-void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute, int second, int millis)
+void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute, int second, int millis, float dt)
 {
     float sun_elev;
     float sun_az;
@@ -1593,32 +1768,66 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
         DrawCloud(1, oy, 13.0f, hr, hg, hb, br, bgc, bb, sr, sg, sb, vis, sunx, suny, sun_on);
     }
 
-    if (sun_elev > 8.0f)
     {
-        float p1 = Phase(tmin, 20.0f, 70.0f);
-        float p2 = Phase(tmin, 472.0f, 85.0f);
+        int daytime = 0;
+        int bi;
         int cr = 20;
         int cg = 24;
         int cb = 40;
-        int sun_on = 1;
-        int flap = (millis / 180) % 4;
+        int sun_on = 0;
+        int warm_steps;
+        if (sun_elev > 7.0f)
+        {
+            daytime = 1;
+        }
+        if (sun_elev > -1.0f)
+        {
+            sun_on = 1;
+        }
         if (!morning && sun_elev < 16.0f)
         {
             cr = 60;
             cg = 20;
             cb = 30;
         }
-        if (p1 < 22.0f)
+        if (!g_bird_ready)
         {
-            int bx = (int)(-2.0f + p1 * (36.0f / 22.0f));
-            int by = 15 + (int)(Sin(p1 / 3.5f) * 1.1f);
-            DrawBird(bx, by, (int)(p1 * 0.85f) + flap, cr, cg, cb, sunx, suny, sun_on);
+            g_rng = (unsigned int)(10007 + hour * 97 + minute * 17 + second * 3 + millis);
+            if (g_rng < 1u)
+            {
+                g_rng = 1u;
+            }
+            g_bird_ready = 1;
+            warm_steps = 0;
+            while (warm_steps < 48)
+            {
+                TickBirds(0.05f, daytime);
+                warm_steps = warm_steps + 1;
+            }
         }
-        if (p2 < 20.0f)
+        if (dt < 0.0f)
         {
-            int bx = (int)(33.0f - p2 * (36.0f / 20.0f));
-            int by = 11 + (int)(Sin(p2 / 4.0f) * 1.3f);
-            DrawBird(bx, by, (int)(p2 * 0.75f) + flap + 2, cr, cg, cb, sunx, suny, sun_on);
+            dt = 0.0f;
+        }
+        AdvanceBirds(dt, daytime);
+        if (daytime)
+        {
+            for (bi = 0; bi < 3; bi++)
+            {
+                float by;
+                int frame;
+                if (!g_on[bi])
+                {
+                    continue;
+                }
+                by = g_y[bi] + Sin(g_bob[bi]) * 1.2f;
+                frame = (int)(g_bob[bi] * 2.4f);
+                if (frame < 0)
+                {
+                    frame = -frame;
+                }
+                DrawBird((int)g_x[bi], (int)by, frame, cr, cg, cb, sunx, suny, sun_on);
+            }
         }
     }
 

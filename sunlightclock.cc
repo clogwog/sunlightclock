@@ -274,29 +274,48 @@ int main(int argc, char* argv[])
     start_t = time(0);
     syslog(LOG_NOTICE, "sunlightclock brightness %d demo %d", brightness, g_demo);
 
-    while (!interrupt_received)
     {
-        long utc = (long)time(0);
-        int y;
-        int mo;
-        int d;
-        int hh;
-        int mm;
-        int ss;
-        int millis;
-        struct timeval tv;
-        MelbourneFromUnix(utc, y, mo, d, hh, mm, ss);
-        gettimeofday(&tv, NULL);
-        millis = (int)(tv.tv_usec / 1000);
-        if (g_demo)
+        double prev = -1.0;
+        while (!interrupt_received)
         {
-            AdvanceDemo(y, mo, d, hh, mm, ss, millis);
-        }
-        DrawSky(offscreen, y, mo, d, hh, mm, ss, millis);
-        offscreen = matrix->SwapOnVSync(offscreen);
-        if (maxtime > 0 && difftime(time(0), start_t) > maxtime)
-        {
-            break;
+            long utc = (long)time(0);
+            int y;
+            int mo;
+            int d;
+            int hh;
+            int mm;
+            int ss;
+            int millis;
+            struct timeval tv;
+            double now;
+            float dt = 0.03f;
+            MelbourneFromUnix(utc, y, mo, d, hh, mm, ss);
+            gettimeofday(&tv, NULL);
+            millis = (int)(tv.tv_usec / 1000);
+            now = (double)tv.tv_sec + (double)tv.tv_usec / 1000000.0;
+            if (prev >= 0.0)
+            {
+                dt = (float)(now - prev);
+                if (dt < 0.0f)
+                {
+                    dt = 0.0f;
+                }
+                if (dt > 0.1f)
+                {
+                    dt = 0.1f;
+                }
+            }
+            prev = now;
+            if (g_demo)
+            {
+                AdvanceDemo(y, mo, d, hh, mm, ss, millis);
+            }
+            DrawSky(offscreen, y, mo, d, hh, mm, ss, millis, dt);
+            offscreen = matrix->SwapOnVSync(offscreen);
+            if (maxtime > 0 && difftime(time(0), start_t) > maxtime)
+            {
+                break;
+            }
         }
     }
 
