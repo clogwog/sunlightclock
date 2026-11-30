@@ -16,17 +16,14 @@ The scenery study the picture was drawn from:
 
 ## Build
 
-The matrix library is the same one the other clocks use. It is not committed here. From a checkout of [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix):
+`include/` and `lib/` are the same rpi-rgb-led-matrix sources the other clocks vendor. A fresh clone builds on the Pi (Adafruit RGB Matrix HAT):
 
 ```
-ln -s /path/to/rpi-rgb-led-matrix/include include
-ln -s /path/to/rpi-rgb-led-matrix/lib lib
-make -C lib HARDWARE_DESC=adafruit-hat
 make
 sudo ./sunlightclock
 ```
 
-`make` follows the same shape as pacmanclock: `include/` and `lib/`, `-DADAFRUIT_RGBMATRIX_HAT`, and `-lrgbmatrix -lrt -lm -lpthread`.
+`make` builds `lib/librgbmatrix.a` with `HARDWARE_DESC=adafruit-hat`, then the clock. The link line matches the other clocks: `-Iinclude`, `-DADAFRUIT_RGBMATRIX_HAT`, `-lrgbmatrix -lrt -lm -lpthread`.
 
 An offline renderer does not need the library or a Pi. It writes PNG frames from the same drawing code:
 

@@ -12,7 +12,7 @@ LDFLAGS+=-L$(RGB_LIBDIR) -l$(RGB_LIBRARY_NAME) -lrt -lm -lpthread
 all : $(BINARIES)
 
 $(RGB_LIBRARY):
-	$(MAKE) -C $(RGB_LIBDIR)
+	$(MAKE) -C $(RGB_LIBDIR) HARDWARE_DESC=adafruit-hat
 
 sunlightclock : sunlightclock.o scene.o $(RGB_LIBRARY)
 	$(CXX) $(CXXFLAGS) sunlightclock.o scene.o -o $@ $(LDFLAGS)
@@ -28,3 +28,4 @@ sunlightclock_preview : scene.cc dumpframe.cc scene.h
 
 clean:
 	rm -f *.o $(BINARIES) sunlightclock_preview
+	$(MAKE) -C $(RGB_LIBDIR) clean
