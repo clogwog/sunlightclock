@@ -1,5 +1,9 @@
 # sunlightclock
 
+Demo: https://clogwog.net/projects/panel-player/?project=sunlightclock
+
+Sped-up day: https://clogwog.net/projects/panel-player/?project=sunlightclock&demo=1 (optional `&speed=N`, simulated minutes per real second)
+
 A 32×32 RGB LED clock for a Raspberry Pi and the hzeller `rpi-rgb-led-matrix` library. The panel faces north over Melbourne. The sun rises on the right, arcs across the sky, and sets on the left behind the tree. The moon uses the same arc, with its lit side toward the sun.
 
 ![A day over Melbourne, 24 Nov 2026](docs/day-cycle.gif)
