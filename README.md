@@ -6,7 +6,9 @@ Sped-up day: https://clogwog.net/projects/panel-player/?project=sunlightclock&de
 
 A 32×32 RGB LED clock for a Raspberry Pi and the hzeller `rpi-rgb-led-matrix` library. The panel faces north over Melbourne. The sun rises on the right, arcs across the sky, and sets on the left behind the tree. The moon uses the same arc, with its lit side toward the sun.
 
-![A day over Melbourne, 24 Nov 2026](docs/day-cycle.gif)
+![A day over Melbourne, 24 Nov 2026, with a real-time twinkle at 22:40](docs/day-cycle.gif)
+
+The clip is that full day in 6-minute steps, so the star disc turns about 1.5° a frame, and when the sweep reaches 22:40 it holds for four real seconds at 12 frames a second. That is the latest time that night the Southern Cross is still in the open sky; by midnight it has passed behind the house. Twinkle and the birds advance with the playback gap of each frame, not with the frame number, so the hold flickers in place while the day sweep keeps turning.
 
 The sky is driven by solar elevation, so dawn and dusk land on the real clock, not on fixed hours. Stars are one rigid disc around the south celestial pole, fixed at panel (22, 7) just under the clock. Radius is real polar distance, 90° + declination, at 0.50 pixels per degree, and the angle is right ascension against local sidereal time, so the Southern Cross, the Pointers and the field keep their shape and turn together. Seen looking toward that pole the turn is clockwise, one turn per sidereal day. The disc is larger than the panel, so stars sweep in from the edges, and the house, tree and ground cover any that pass behind them. They fade at dawn and dusk, twinkle between 70% and full brightness, and about a third of the field stars shift slightly in hue as they flicker. Clouds drift and birds flap through the day, and the house window lights when the sun is down. The time is HH:MM in a 3×5 font, top centre, with no blinking colon. Digit ink is the complement of the sky behind the glyphs, pulled lighter or darker when that complement would sit too close to the background, and capped by solar elevation so night and twilight stay soft.
 
@@ -32,9 +34,10 @@ make preview
 ./sunlightclock_preview --check
 ./sunlightclock_preview --date 2026-11-30 --time 13:08 --out noon.png --scale 8
 ./sunlightclock_preview --day 2026-11-24 --frames 72 --outdir frames
+./sunlightclock_preview --gif 2026-11-24 --outdir frames --step-min 6 --hold 22:40 --hold-sec 4 --hold-fps 12
 ```
 
-`tools/make_led_gif.py` turns a `--day` run into `docs/day-cycle.gif` (round LEDs on black). The GIF in this repo is 24 Nov 2026, 72 frames, so a full moon is up in the evening.
+`tools/make_led_gif.py` writes `docs/day-cycle.gif` (round LEDs on black). It is 24 Nov 2026, one frame every 6 minutes, and at 22:40 the sweep holds for four real seconds at 12 frames a second. A full moon is up that night and travels from the right (east) to the left (west), the same arc as the sun.
 
 ## Run
 

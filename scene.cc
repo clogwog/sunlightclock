@@ -1661,7 +1661,9 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
     SkyToPanel(sun_az, sun_elev, sunx, suny);
     SkyToPanel(moon_az, moon_elev, moonx, moony);
     tmin = (float)(hour * 60 + minute) + (float)second / 60.0f + (float)millis / 60000.0f;
-    twinkle_t = g_star_time + (float)millis / 1000.0f;
+    // Phase is the sum of frame dt, so a real-time stretch flickers and a
+    // sped-up day does not invent a twinkle from the frame number.
+    twinkle_t = g_star_time;
     if (dt > 0.0f)
     {
         g_star_time = g_star_time + dt;

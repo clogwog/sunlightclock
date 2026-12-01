@@ -57,40 +57,63 @@ def led_preview(src, pitch=8):
 
 
 def main():
-    frames = 72
     date = "2026-11-24"
     raw_dir = Path("/tmp/sunclock-day")
     raw_dir.mkdir(parents=True, exist_ok=True)
     subprocess.check_call(
         [
             str(PREVIEW),
-            "--day",
+            "--gif",
             date,
-            "--frames",
-            str(frames),
             "--outdir",
             str(raw_dir),
+            "--step-min",
+            "6",
+            "--frame-ms",
+            "70",
+            "--hold",
+            "22:40",
+            "--hold-sec",
+            "4",
+            "--hold-fps",
+            "12",
             "--scale",
             "1",
         ]
     )
-    led_frames = []
-    for i in range(frames):
-        src = Image.open(raw_dir / f"frame_{i:02d}.png").convert("RGB")
-        led = led_preview(src, pitch=8)
-        led_frames.append(led.convert("P", palette=Image.ADAPTIVE, colors=96))
+    timing = (raw_dir / "timing.txt").read_text().strip().splitlines()
+    names = []
+    durations = []
+    for line in timing:
+        name, ms = line.split()
+        names.append(name)
+        durations.append(int(ms))
+    pitch = 6
+    led_rgb = []
+    for name in names:
+        src = Image.open(raw_dir / name).convert("RGB")
+        led_rgb.append(led_preview(src, pitch=pitch))
+    # One palette for the whole clip so the file stays small and colours don't shimmer.
+    sample = Image.new("RGB", (led_rgb[0].width, led_rgb[0].height * 8))
+    for i, idx in enumerate(range(0, len(led_rgb), max(1, len(led_rgb) // 8))):
+        sample.paste(led_rgb[idx], (0, i * led_rgb[0].height))
+    palette = sample.quantize(colors=48, method=Image.Quantize.MEDIANCUT)
+    led_frames = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in led_rgb]
     out = ROOT / "docs" / "day-cycle.gif"
     out.parent.mkdir(parents=True, exist_ok=True)
     led_frames[0].save(
         out,
         save_all=True,
         append_images=led_frames[1:],
-        duration=90,
+        duration=durations,
         loop=0,
         optimize=True,
         disposal=2,
     )
-    print(f"wrote {out} {out.stat().st_size / 1024:.0f} KB {led_frames[0].size}")
+    print(
+        f"wrote {out} {out.stat().st_size / 1024:.0f} KB "
+        f"{led_frames[0].size} frames {len(led_frames)}"
+    )
 
 
 if __name__ == "__main__":
