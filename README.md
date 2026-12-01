@@ -8,7 +8,7 @@ A 32×32 RGB LED clock for a Raspberry Pi and the hzeller `rpi-rgb-led-matrix` l
 
 ![A day over Melbourne, 24 Nov 2026](docs/day-cycle.gif)
 
-The sky is driven by solar elevation, so dawn and dusk land on the real clock, not on fixed hours. Stars twinkle at night, clouds drift and birds flap through the day, and the house window lights when the sun is down. The time is HH:MM in a 3×5 font, top centre, with no blinking colon. Digit ink is the complement of the sky behind the glyphs, pulled lighter or darker when that complement would sit too close to the background, and capped by solar elevation so night and twilight stay soft.
+The sky is driven by solar elevation, so dawn and dusk land on the real clock, not on fixed hours. Stars keep fixed places on the sky and move with local sidereal time, rising on the right and setting on the left with the sun. The Southern Cross and the two Pointers are drawn a little larger than their true angle so the cross stays readable on 32 pixels; the panel faces north, so a strict northern window would hide Crux behind the viewer. They twinkle between about 70% and full brightness, and about a third of the field stars shift slightly in hue as they flicker. Clouds drift and birds flap through the day, and the house window lights when the sun is down. The time is HH:MM in a 3×5 font, top centre, with no blinking colon. Digit ink is the complement of the sky behind the glyphs, pulled lighter or darker when that complement would sit too close to the background, and capped by solar elevation so night and twilight stay soft.
 
 The scenery study the picture was drawn from:
 
@@ -63,7 +63,7 @@ LED renders from the clock itself, not the scenery study:
 | | | |
 | --- | --- | --- |
 | ![Night](docs/stills/night.png) | ![Dawn](docs/stills/dawn.png) | ![Sunrise](docs/stills/sunrise.png) |
-| 23:30 night | 05:35 first light | 05:52 sunrise |
+| 00:30 night, Southern Cross | 05:35 first light | 05:52 sunrise |
 | ![Noon](docs/stills/noon.png) | ![Afternoon](docs/stills/afternoon.png) | ![Sunset](docs/stills/sunset.png) |
 | 13:08 noon | 18:40 afternoon | 20:10 sunset |
 | ![Dusk](docs/stills/dusk.png) | ![Full moon](docs/stills/full-moon.png) | ![Quarter](docs/stills/quarter-moon.png) |
@@ -77,6 +77,7 @@ A waning crescent (05 Dec, 04:30) is `docs/stills/crescent-moon.png`. Birds at 1
 - Sun and moon position follow the compact solar/lunar formulas used by SunCalc (Meeus). Elevation sets the height on an east-to-west arc; azimuth sets the left/right place. Noon sits under the clock, sunrise on the right horizon, sunset into the tree.
 - Sky colour is interpolated from solar elevation, with a morning palette and an evening palette, so the change is continuous.
 - The moon is a disc whose bright limb points at the sun. Illuminated fraction is the phase.
+- Stars use the same horizontal coordinates as the sun (hour angle from local sidereal time, one turn per sidereal day). Demo mode advances that clock, so the stars speed up with the sun. The Cross is scaled in angle around its real centre so it stays a cross while that centre follows the arc. The Pointers use that same frame and only land on the panel when the cross sits far enough right. The 00:30 still is the hour when the cross is in open sky and the moon is still down.
 
 Checked against published Melbourne values for 30 Nov 2026: solar noon elevation 73.7° near azimuth 0°, sunrise 05:52 near azimuth 118°, sunset 20:25 near azimuth 241°. A full moon on 24 Nov and a new moon on 9 Nov fall out of the same code.
 

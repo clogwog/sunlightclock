@@ -851,14 +851,86 @@ static void Disc(float cx, float cy, float rad, int cr, int cg, int cb, float fa
     }
 }
 
-static const int STAR_N = 23;
-static const int STAR_X[23] = {1, 4, 2, 5, 0, 7, 9, 12, 15, 18, 21, 23, 26, 29, 31, 28, 30, 25, 20, 16, 3, 27, 13};
-static const int STAR_Y[23] = {2, 6, 10, 13, 16, 8, 12, 9, 7, 10, 7, 12, 3, 1, 5, 9, 13, 16, 15, 14, 4, 6, 16};
-static const int STAR_B[23] = {900, 550, 400, 700, 350, 500, 300, 800, 450, 600, 350, 850, 700, 500, 900, 400, 550, 300, 400, 250, 300, 550, 350};
-static const int STAR_A[23] = {250, 350, 400, 200, 450, 300, 500, 150, 350, 300, 400, 200, 250, 350, 200, 450, 300, 500, 400, 500, 400, 300, 400};
-static const int STAR_R[23] = {255, 200, 255, 255, 180, 255, 200, 255, 255, 220, 255, 255, 255, 200, 255, 255, 180, 255, 255, 200, 255, 255, 220};
-static const int STAR_G[23] = {255, 220, 240, 255, 200, 250, 210, 255, 230, 230, 255, 250, 255, 220, 255, 240, 200, 255, 230, 220, 255, 250, 230};
-static const int STAR_BL[23] = {240, 255, 200, 255, 255, 230, 255, 245, 200, 255, 255, 230, 255, 255, 240, 210, 255, 255, 200, 255, 255, 240, 255};
+// Field stars: fixed J2000 RA/Dec in degrees. They are not painted on a fixed
+// pixel; local sidereal time (inside Horizontal) swings them east to west.
+static const int FIELD_N = 24;
+static const int FIELD_RA[24] = {15, 48, 72, 95, 118, 142, 168, 205, 228, 252, 275, 305, 332, 350, 40, 88, 130, 210, 248, 290, 20, 160, 300, 70};
+static const int FIELD_DEC[24] = {18, -8, 28, -22, 8, -35, -48, -42, 12, -18, -55, 5, -30, 22, -12, -40, 15, -28, -8, -50, -70, -15, 25, -65};
+static const int FIELD_B[24] = {420, 320, 480, 280, 360, 520, 240, 340, 430, 300, 380, 460, 260, 350, 310, 400, 250, 370, 500, 290, 340, 450, 300, 390};
+static const int FIELD_TINT[24] = {1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0};
+
+// Southern Cross, then the Pointers. Real positions; drawn a bit larger than
+// the squashed panel scale so the cross stays a cross. Order: Acrux, Mimosa,
+// Gacrux, Delta, Epsilon, Alpha Cen, Beta Cen.
+static const int CRUX_N = 7;
+static const float CRUX_RA[7] = {186.65f, 191.93f, 187.79f, 183.79f, 185.34f, 219.90f, 210.96f};
+static const float CRUX_DEC[7] = {-63.10f, -59.69f, -57.11f, -58.75f, -60.40f, -60.83f, -60.37f};
+static const int CRUX_R[7] = {210, 200, 255, 215, 255, 255, 205};
+static const int CRUX_G[7] = {230, 225, 165, 235, 205, 242, 228};
+static const int CRUX_B[7] = {255, 255, 130, 255, 155, 215, 255};
+static const int CRUX_BRI[7] = {1000, 960, 1000, 900, 720, 880, 860};
+
+static float g_star_time = 0.0f;
+
+static float DeltaAz(float a, float b)
+{
+    float d = a - b;
+    while (d > 180.0f)
+    {
+        d = d - 360.0f;
+    }
+    while (d < -180.0f)
+    {
+        d = d + 360.0f;
+    }
+    return d;
+}
+
+static float StarAmp(float t, float off)
+{
+    float wob = Sin(t * 1.15f + off) * 0.72f + Sin(t * 0.43f + off * 1.8f) * 0.28f;
+    float amp = 0.85f + 0.15f * wob;
+    if (amp < 0.70f)
+    {
+        amp = 0.70f;
+    }
+    if (amp > 1.0f)
+    {
+        amp = 1.0f;
+    }
+    return amp;
+}
+
+static void PaintStar(int x, int y, int r, int g, int b, float bri, float tint, int shift)
+{
+    int bg;
+    if (x < 0 || y < 0 || x >= PANEL || y >= GROUND_Y)
+    {
+        return;
+    }
+    if (InClock(x, y))
+    {
+        return;
+    }
+    bg = Luma(g_r[y][x], g_g[y][x], g_b[y][x]);
+    if (bg > 90)
+    {
+        return;
+    }
+    if (shift)
+    {
+        r = r - (int)(tint * 26.0f);
+        b = b + (int)(tint * 30.0f);
+        g = g - (int)(tint * 6.0f);
+    }
+    r = Clamp255(r);
+    g = Clamp255(g);
+    b = Clamp255(b);
+    Put(x, y,
+        (int)(g_r[y][x] + ((float)r - g_r[y][x]) * bri),
+        (int)(g_g[y][x] + ((float)g - g_g[y][x]) * bri),
+        (int)(g_b[y][x] + ((float)b - g_b[y][x]) * bri));
+}
 
 static const int CLOUD_A_N = 15;
 static const int CLOUD_A_X[15] = {1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5};
@@ -1533,7 +1605,7 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
     float moonx;
     float moony;
     float tmin;
-    float phase;
+    float twinkle_t;
     int morning;
     int y;
     int x;
@@ -1555,7 +1627,15 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
     SkyToPanel(sun_az, sun_elev, sunx, suny);
     SkyToPanel(moon_az, moon_elev, moonx, moony);
     tmin = (float)(hour * 60 + minute) + (float)second / 60.0f + (float)millis / 60000.0f;
-    phase = (float)millis / 1000.0f;
+    twinkle_t = g_star_time + (float)millis / 1000.0f;
+    if (dt > 0.0f)
+    {
+        g_star_time = g_star_time + dt;
+        if (g_star_time > 10000.0f)
+        {
+            g_star_time = g_star_time - 10000.0f;
+        }
+    }
 
     for (y = 0; y < PANEL; y++)
     {
@@ -1616,40 +1696,67 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
     if (sun_elev < 2.0f)
     {
         float vis = 1.0f;
+        float djd = JulianDay(year, month, day, hour, minute, second);
+        float crux_el[7];
+        float crux_az[7];
+        float el_sum = 0.0f;
+        float az_sum = 0.0f;
+        float cx;
+        float cy;
+        int k;
         if (sun_elev > -7.0f)
         {
             vis = (2.0f - sun_elev) / 9.0f;
         }
-        for (i = 0; i < STAR_N; i++)
+        for (i = 0; i < FIELD_N; i++)
         {
-            int sx = STAR_X[i];
-            int sy = STAR_Y[i];
-            float tw;
+            float el;
+            float az;
+            float sx;
+            float sy;
+            float amp = StarAmp(twinkle_t, (float)i * 0.73f);
+            float tint = (amp - 0.85f) / 0.15f;
+            float bri = ((float)FIELD_B[i] / 1000.0f) * amp * vis;
+            Horizontal(djd, (float)FIELD_RA[i] * RAD, (float)FIELD_DEC[i] * RAD, el, az);
+            if (el < 0.4f)
+            {
+                continue;
+            }
+            SkyToPanel(az, el, sx, sy);
+            PaintStar((int)(sx + 0.5f), (int)(sy + 0.5f), 235, 240, 255, bri, tint, FIELD_TINT[i]);
+        }
+        for (k = 0; k < CRUX_N; k++)
+        {
+            Horizontal(djd, CRUX_RA[k] * RAD, CRUX_DEC[k] * RAD, crux_el[k], crux_az[k]);
+        }
+        for (k = 0; k < 4; k++)
+        {
+            el_sum = el_sum + crux_el[k];
+            az_sum = az_sum + DeltaAz(crux_az[k], crux_az[0]);
+        }
+        SkyToPanel(Wrap360(crux_az[0] + az_sum / 4.0f), el_sum / 4.0f, cx, cy);
+        for (k = 0; k < CRUX_N; k++)
+        {
+            float amp = StarAmp(twinkle_t, 2.0f + (float)k * 0.55f);
+            float daz = DeltaAz(crux_az[k], crux_az[0] + az_sum / 4.0f);
+            float del = crux_el[k] - el_sum / 4.0f;
+            float px;
+            float py;
             float bri;
-            int bg;
-            if (InClock(sx, sy))
+            if (crux_el[k] < 0.4f)
             {
                 continue;
             }
-            bg = Luma(g_r[sy][sx], g_g[sy][sx], g_b[sy][sx]);
-            if (bg > 90)
+            // Degrees on the sky, scaled up so the cross is a few pixels wide.
+            // Positive azimuth (toward west) is left, matching the sun.
+            px = cx - daz * Cos(crux_el[k] * RAD) * 2.05f;
+            py = cy - del * 2.05f;
+            bri = ((float)CRUX_BRI[k] / 1000.0f) * amp * vis;
+            if (k < 4 && bri < 0.82f * vis)
             {
-                continue;
+                bri = 0.82f * vis;
             }
-            tw = 0.5f + 0.5f * Sin(phase * 2.0f * PI + (float)sx * 1.7f + (float)sy * 2.3f);
-            bri = ((float)STAR_B[i] / 1000.0f + ((float)STAR_A[i] / 1000.0f) * (tw - 0.5f) * 2.0f) * vis;
-            if (bri < 0.18f)
-            {
-                continue;
-            }
-            if (bri > 1.0f)
-            {
-                bri = 1.0f;
-            }
-            Put(sx, sy,
-                (int)(g_r[sy][sx] + (STAR_R[i] - g_r[sy][sx]) * bri),
-                (int)(g_g[sy][sx] + (STAR_G[i] - g_g[sy][sx]) * bri),
-                (int)(g_b[sy][sx] + (STAR_BL[i] - g_b[sy][sx]) * bri));
+            PaintStar((int)(px + 0.5f), (int)(py + 0.5f), CRUX_R[k], CRUX_G[k], CRUX_B[k], bri, 0.0f, 0);
         }
     }
 
