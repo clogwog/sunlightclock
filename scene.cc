@@ -409,17 +409,24 @@ static float JulianDay(int y, int m, int d, int hh, int mm, int ss)
     return (float)(utc_days - 10957L) + frac - 0.5f;
 }
 
+// Degrees. Same zero as Horizontal's hour angle: GMST-style angle plus longitude.
+static float LocalSidereal(float djd)
+{
+    float n = Floorf(djd);
+    float f = djd - n;
+    float deg = 280.16f + 0.9856235f * djd + 360.0f * f;
+    deg = Wrap360(deg);
+    return Wrap360(deg + LON_DEG);
+}
+
 static void Horizontal(float djd, float ra, float dec, float& elev, float& az)
 {
     float lw = RAD * (-LON_DEG);
     float phi = RAD * LAT_DEG;
-    float n = Floorf(djd);
-    float f = djd - n;
-    float deg = 280.16f + 0.9856235f * djd + 360.0f * f;
+    float deg = LocalSidereal(djd);
     float H;
     float az_sc;
-    deg = Wrap360(deg);
-    H = deg * RAD - lw - ra;
+    H = (deg - LON_DEG) * RAD - lw - ra;
     H = WrapPi(H);
     elev = Asin(Sin(phi) * Sin(dec) + Cos(phi) * Cos(dec) * Cos(H)) / RAD;
     az_sc = Atan2(Sin(H), Cos(H) * Sin(phi) - Tan(dec) * Cos(phi));
@@ -851,17 +858,48 @@ static void Disc(float cx, float cy, float rad, int cr, int cg, int cb, float fa
     }
 }
 
-// Field stars: fixed J2000 RA/Dec in degrees. They are not painted on a fixed
-// pixel; local sidereal time (inside Horizontal) swings them east to west.
-static const int FIELD_N = 24;
-static const int FIELD_RA[24] = {15, 48, 72, 95, 118, 142, 168, 205, 228, 252, 275, 305, 332, 350, 40, 88, 130, 210, 248, 290, 20, 160, 300, 70};
-static const int FIELD_DEC[24] = {18, -8, 28, -22, 8, -35, -48, -42, 12, -18, -55, 5, -30, 22, -12, -40, 15, -28, -8, -50, -70, -15, 25, -65};
-static const int FIELD_B[24] = {420, 320, 480, 280, 360, 520, 240, 340, 430, 300, 380, 460, 260, 350, 310, 400, 250, 370, 500, 290, 340, 450, 300, 390};
-static const int FIELD_TINT[24] = {1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0};
+// One rigid disc around the south celestial pole. The pole is a fixed panel
+// point under the clock, above the house. Radius is polar distance
+// (90 + declination) in pixels; 0.50 px per degree keeps the Cross a few
+// pixels wide and the disc larger than the panel.
+static const float POLE_X = 22.0f;
+static const float POLE_Y = 7.0f;
+static const float STAR_SCALE = 0.50f;
 
-// Southern Cross, then the Pointers. Real positions; drawn a bit larger than
-// the squashed panel scale so the cross stays a cross. Order: Acrux, Mimosa,
-// Gacrux, Delta, Epsilon, Alpha Cen, Beta Cen.
+// Field stars at fixed J2000 RA/Dec, scattered over a full disc so the sky
+// stays filled as the disc turns. Twelve of the 36 drift in hue.
+static const int FIELD_N = 36;
+static const int FIELD_RA[36] = {
+    0, 45, 90, 135, 180, 225, 270, 315,
+    20, 65, 110, 155, 200, 245, 290, 335,
+    5, 50, 95, 140, 230, 275, 320, 350,
+    30, 100, 170, 250, 310, 15,
+    80, 150, 210, 280, 340, 120
+};
+static const int FIELD_DEC[36] = {
+    -80, -80, -80, -80, -80, -80, -80, -80,
+    -72, -72, -72, -72, -72, -72, -72, -72,
+    -64, -64, -64, -64, -64, -64, -64, -64,
+    -50, -50, -50, -50, -50, -50,
+    -32, -32, -32, -32, -32, -32
+};
+static const int FIELD_B[36] = {
+    340, 260, 420, 300, 480, 240, 360, 500,
+    280, 440, 320, 380, 260, 460, 300, 340,
+    400, 280, 520, 300, 360, 240, 440, 320,
+    380, 260, 420, 300, 480, 340,
+    280, 400, 320, 460, 260, 360
+};
+static const int FIELD_TINT[36] = {
+    1, 0, 0, 1, 0, 0, 1, 0,
+    0, 1, 0, 0, 1, 0, 0, 1,
+    0, 0, 1, 0, 0, 1, 0, 0,
+    1, 0, 0, 1, 0, 0,
+    1, 0, 0, 1, 0, 0
+};
+
+// Southern Cross, then the Pointers, on the same disc as the field.
+// Order: Acrux, Mimosa, Gacrux, Delta, Epsilon, Alpha Cen, Beta Cen.
 static const int CRUX_N = 7;
 static const float CRUX_RA[7] = {186.65f, 191.93f, 187.79f, 183.79f, 185.34f, 219.90f, 210.96f};
 static const float CRUX_DEC[7] = {-63.10f, -59.69f, -57.11f, -58.75f, -60.40f, -60.83f, -60.37f};
@@ -872,18 +910,14 @@ static const int CRUX_BRI[7] = {1000, 960, 1000, 900, 720, 880, 860};
 
 static float g_star_time = 0.0f;
 
-static float DeltaAz(float a, float b)
+// Looking south at the pole: hour angle 0 is up toward the zenith, and a
+// growing hour angle runs clockwise (west is to the right).
+static void StarOnDome(float lst, float ra, float dec, float& x, float& y)
 {
-    float d = a - b;
-    while (d > 180.0f)
-    {
-        d = d - 360.0f;
-    }
-    while (d < -180.0f)
-    {
-        d = d + 360.0f;
-    }
-    return d;
+    float ha = (lst - ra) * RAD;
+    float rr = (90.0f + dec) * STAR_SCALE;
+    x = POLE_X + rr * Sin(ha);
+    y = POLE_Y - rr * Cos(ha);
 }
 
 static float StarAmp(float t, float off)
@@ -1697,12 +1731,7 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
     {
         float vis = 1.0f;
         float djd = JulianDay(year, month, day, hour, minute, second);
-        float crux_el[7];
-        float crux_az[7];
-        float el_sum = 0.0f;
-        float az_sum = 0.0f;
-        float cx;
-        float cy;
+        float lst = LocalSidereal(djd);
         int k;
         if (sun_elev > -7.0f)
         {
@@ -1710,53 +1739,22 @@ void DrawSky(Canvas* canvas, int year, int month, int day, int hour, int minute,
         }
         for (i = 0; i < FIELD_N; i++)
         {
-            float el;
-            float az;
             float sx;
             float sy;
             float amp = StarAmp(twinkle_t, (float)i * 0.73f);
             float tint = (amp - 0.85f) / 0.15f;
             float bri = ((float)FIELD_B[i] / 1000.0f) * amp * vis;
-            Horizontal(djd, (float)FIELD_RA[i] * RAD, (float)FIELD_DEC[i] * RAD, el, az);
-            if (el < 0.4f)
-            {
-                continue;
-            }
-            SkyToPanel(az, el, sx, sy);
+            StarOnDome(lst, (float)FIELD_RA[i], (float)FIELD_DEC[i], sx, sy);
             PaintStar((int)(sx + 0.5f), (int)(sy + 0.5f), 235, 240, 255, bri, tint, FIELD_TINT[i]);
         }
         for (k = 0; k < CRUX_N; k++)
         {
-            Horizontal(djd, CRUX_RA[k] * RAD, CRUX_DEC[k] * RAD, crux_el[k], crux_az[k]);
-        }
-        for (k = 0; k < 4; k++)
-        {
-            el_sum = el_sum + crux_el[k];
-            az_sum = az_sum + DeltaAz(crux_az[k], crux_az[0]);
-        }
-        SkyToPanel(Wrap360(crux_az[0] + az_sum / 4.0f), el_sum / 4.0f, cx, cy);
-        for (k = 0; k < CRUX_N; k++)
-        {
+            float sx;
+            float sy;
             float amp = StarAmp(twinkle_t, 2.0f + (float)k * 0.55f);
-            float daz = DeltaAz(crux_az[k], crux_az[0] + az_sum / 4.0f);
-            float del = crux_el[k] - el_sum / 4.0f;
-            float px;
-            float py;
-            float bri;
-            if (crux_el[k] < 0.4f)
-            {
-                continue;
-            }
-            // Degrees on the sky, scaled up so the cross is a few pixels wide.
-            // Positive azimuth (toward west) is left, matching the sun.
-            px = cx - daz * Cos(crux_el[k] * RAD) * 2.05f;
-            py = cy - del * 2.05f;
-            bri = ((float)CRUX_BRI[k] / 1000.0f) * amp * vis;
-            if (k < 4 && bri < 0.82f * vis)
-            {
-                bri = 0.82f * vis;
-            }
-            PaintStar((int)(px + 0.5f), (int)(py + 0.5f), CRUX_R[k], CRUX_G[k], CRUX_B[k], bri, 0.0f, 0);
+            float bri = ((float)CRUX_BRI[k] / 1000.0f) * amp * vis;
+            StarOnDome(lst, CRUX_RA[k], CRUX_DEC[k], sx, sy);
+            PaintStar((int)(sx + 0.5f), (int)(sy + 0.5f), CRUX_R[k], CRUX_G[k], CRUX_B[k], bri, 0.0f, 0);
         }
     }
 
